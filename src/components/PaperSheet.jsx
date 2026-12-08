@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LINE_HEIGHT, offsetTop, pageMetrics, pageStart, paperInputRange, paperSelection, paperTextRects, readPaperText, selectPaperText, writePaperText } from '../lib/paper'
 import { annotationSelection, characterCount, characterOffset, domOffset, moveAnnotations } from '../lib/annotations'
 import AnnotationPopover from './AnnotationPopover'
@@ -15,45 +15,9 @@ function highlightBand(rect) {
   return { left: rect.left, top: bottom - height, width: rect.width, height }
 }
 
-const PAPER_VIEWPORT = '(min-width: 900px) and (min-height: 600px)'
-function subscribeViewport(listener) {
-  const query = window.matchMedia(PAPER_VIEWPORT)
-  query.addEventListener('change', listener)
-  return () => query.removeEventListener('change', listener)
-}
-export function usePaperViewport() {
-  return useSyncExternalStore(subscribeViewport, () => window.matchMedia(PAPER_VIEWPORT).matches)
-}
-function PaperWindowHint({ onClose, disabled = false, buttonRef }) {
-  return (
-    <div className="paper-window-hint" role="status">
-      <p>把窗口放大些，再铺开这张纸。</p>
-      <p className="paper-window-keyboard">请按 F11 进入浏览器全屏后再试。</p>
-      <p className="paper-window-touch">请在电脑上打开寻常，展开完整信纸。</p>
-      <button ref={buttonRef} type="button" onClick={onClose} disabled={disabled}>收起</button>
-    </div>
-  )
-}
-
-export function PaperWorkspace({ fitsViewport, onClose, disabled = false, children }) {
+export function PaperWorkspace({ children }) {
   const workspace = useRef(null)
-  const hint = useRef(null)
   const focused = useRef(null)
-  const previousFits = useRef(fitsViewport)
-
-  useLayoutEffect(() => {
-    if (previousFits.current === fitsViewport) return
-    previousFits.current = fitsViewport
-    const active = document.activeElement
-    if (active !== document.body && !workspace.current.contains(active)) return
-    if (!fitsViewport) {
-      hint.current?.focus({ preventScroll: true })
-    } else {
-      const target = focused.current
-      const destination = target?.isConnected && !target.matches(':disabled, [aria-disabled="true"]') ? target : workspace.current.querySelector('button:not(:disabled)')
-      destination?.focus({ preventScroll: true })
-    }
-  }, [fitsViewport])
 
   useLayoutEffect(() => {
     const element = workspace.current
@@ -70,8 +34,7 @@ export function PaperWorkspace({ fitsViewport, onClose, disabled = false, childr
 
   return (
     <>
-      {!fitsViewport && <PaperWindowHint onClose={onClose} disabled={disabled} buttonRef={hint} />}
-      <div ref={workspace} className="letter-workspace" hidden={!fitsViewport} onFocusCapture={(event) => {
+      <div ref={workspace} className="letter-workspace" onFocusCapture={(event) => {
         if (workspace.current.contains(event.target)) focused.current = event.target
       }}>
         {children}
@@ -97,7 +60,6 @@ export default function PaperSheet({ style, content = '', annotations = NO_ANNOT
   const [annotationEditor, setAnnotationEditor] = useState(null)
   const [annotationMessage, setAnnotationMessage] = useState('')
   const [inComposition, setInComposition] = useState(false)
-  const fitsViewport = usePaperViewport()
   const mirror = useRef(null)
   const localEditor = useRef(null)
   const editor = inputRef || localEditor
@@ -124,8 +86,8 @@ export default function PaperSheet({ style, content = '', annotations = NO_ANNOT
   }, [content, annotations])
 
   useLayoutEffect(() => {
-    if (!fitsViewport || disabled || readOnly) setAnnotationEditor(null)
-  }, [fitsViewport, disabled, readOnly])
+    if (disabled || readOnly) setAnnotationEditor(null)
+  }, [disabled, readOnly])
 
   useLayoutEffect(() => () => cancelAnimationFrame(restoreFrame.current), [])
 
@@ -190,7 +152,7 @@ export default function PaperSheet({ style, content = '', annotations = NO_ANNOT
   }, [editable, layout])
 
   useLayoutEffect(() => {
-    if (!fitsViewport || inComposition) { setMarks([]); return }
+    if (inComposition) { setMarks([]); return }
     const root = editable ? editor.current : reading.current
     const box = paperWindow.current.getBoundingClientRect()
     setMarks(displayItems.flatMap((item) => {
@@ -199,11 +161,11 @@ export default function PaperSheet({ style, content = '', annotations = NO_ANNOT
         .filter((rect) => rect.top < box.height && rect.top + rect.height > 0)
       return rects.length ? [{ annotation: item, rects }] : []
     }))
-  }, [content, displayItems, current, layout, size, editable, fitsViewport, inComposition])
+  }, [content, displayItems, current, layout, size, editable, inComposition])
 
   useLayoutEffect(() => {
     if (editable) return
-    if (!fitsViewport || inComposition) { setBands([]); return }
+    if (inComposition) { setBands([]); return }
     const root = editable ? editor.current : reading.current
     const box = paperWindow.current.getBoundingClientRect()
     const selected = canReply && replySelection ? [replySelection] : []
@@ -212,10 +174,10 @@ export default function PaperSheet({ style, content = '', annotations = NO_ANNOT
         .map((rect) => ({ ...segment, rect: { left: rect.left - box.left, top: rect.top - box.top, width: rect.width, height: rect.height } }))
         .filter(({ rect }) => rect.top < box.height && rect.top + rect.height > 0)
     ))
-  }, [content, annotations, replies, replySelection, current, layout, size, editable, fitsViewport, inComposition, canReply])
+  }, [content, annotations, replies, replySelection, current, layout, size, editable, inComposition, canReply])
 
   useLayoutEffect(() => {
-    if (!fitsViewport || inComposition) { setSelectionRects([]); return }
+    if (inComposition) { setSelectionRects([]); return }
     const root = editable ? editor.current : reading.current
     const changed = () => {
       const item = annotationEditor?.annotation
@@ -233,7 +195,7 @@ export default function PaperSheet({ style, content = '', annotations = NO_ANNOT
     changed()
     document.addEventListener('selectionchange', changed)
     return () => document.removeEventListener('selectionchange', changed)
-  }, [content, annotationEditor, current, layout, size, editable, fitsViewport, inComposition, canReply])
+  }, [content, annotationEditor, current, layout, size, editable, inComposition, canReply])
 
   function edit(event) {
     if (disabled || readOnly || composing.current) return

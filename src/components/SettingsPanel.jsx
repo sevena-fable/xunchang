@@ -3,7 +3,7 @@ import Panel, { PrimaryButton, GhostButton } from './Panel'
 import { toggleBgm, useBgmPlaying } from '../lib/bgm'
 import SongGiftForm from './SongGiftForm'
 
-export default function SettingsPanel({ open, onClose, profile, pair, partnerNickname, onSave, onLogout, songGiftActions }) {
+export default function SettingsPanel({ open, onClose, profile, pair, partnerNickname, onSave, onLogout, songGiftActions, songsOnly = false }) {
   const bgmPlaying = useBgmPlaying()
   const [nickname, setNickname] = useState(profile.nickname || '')
   const [busy, setBusy] = useState(false)
@@ -31,8 +31,8 @@ export default function SettingsPanel({ open, onClose, profile, pair, partnerNic
   }
   const close = () => { if (!lock.current) onClose() }
   return (
-    <Panel open={open} onClose={close} title="设置" width="max-w-lg">
-      <label className="block text-sm text-[var(--panel-muted)]">你的昵称
+    <Panel open={open} onClose={close} title={songsOnly ? "给你留歌" : "设置"} width="max-w-lg" variant={songsOnly ? "music" : "settings"}>
+      {!songsOnly && <><label className="settings-name text-sm text-[var(--panel-muted)]">你的昵称
         <input aria-label="你的昵称" value={nickname} disabled={busy} maxLength={12} onChange={(event) => setNickname(event.target.value)} className="panel-input mt-2" />
       </label>
       <div className="panel-box my-5 px-4 py-3 text-sm leading-7">
@@ -43,13 +43,13 @@ export default function SettingsPanel({ open, onClose, profile, pair, partnerNic
         <span>背景音乐</span>
         <button type="button" onClick={toggleBgm} aria-label={bgmPlaying ? '静音背景音乐' : '播放背景音乐'} aria-pressed={bgmPlaying} className="settings-toggle" />
       </div>
-      {open && songGiftActions && <SongGiftForm busy={busy} pair={pair} userId={profile.id} actions={songGiftActions} runAction={run} />}
+      </>}{open && songGiftActions && <SongGiftForm busy={busy} pair={pair} userId={profile.id} actions={songGiftActions} runAction={run} />}
       <p className="min-h-5 text-sm" role="status">{message}</p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-        <button type="button" disabled={busy} onClick={() => run(onLogout, '已离开桌前')} className="panel-link text-xs">退出登录</button>
+        {!songsOnly && <button type="button" disabled={busy} onClick={() => run(onLogout, '已离开桌前')} className="panel-link text-xs">退出登录</button>}
         <div className="panel-actions">
           <GhostButton onClick={close} disabled={busy}>关闭</GhostButton>
-          <PrimaryButton onClick={save} disabled={busy}>{busy ? '请稍候…' : '保存'}</PrimaryButton>
+          {!songsOnly && <PrimaryButton onClick={save} disabled={busy}>{busy ? '请稍候…' : '保存'}</PrimaryButton>}
         </div>
       </div>
     </Panel>

@@ -48,7 +48,7 @@ function CalendarPanel({ open, onClose, history, unread = [], mySealed = [], use
     <Panel
       open={open}
       onClose={() => { setPicked(null); onClose() }}
-      title="台 历"
+      title="共同日历" variant="calendar"
       subtitle={monthCount ? '分享过的文字，都在这里' : '这个月还很安静'}
       width="max-w-md"
     >
@@ -61,7 +61,7 @@ function CalendarPanel({ open, onClose, history, unread = [], mySealed = [], use
         </details>
       ))}
       {/* 台历上方的铁圈 */}
-      <div className="mb-3 flex justify-center gap-3">
+      <div className="calendar-binding mb-3 flex justify-center gap-3">
         {Array.from({ length: 7 }).map((_, i) => (
           <span
             key={i}
@@ -72,7 +72,7 @@ function CalendarPanel({ open, onClose, history, unread = [], mySealed = [], use
       </div>
 
       {/* 月份切换 */}
-      <div className="mb-4 flex items-center justify-between px-1">
+      <div className="calendar-month mb-4 flex items-center justify-between px-1">
         <button onClick={() => move(-1)} className="px-2 text-lg text-[var(--panel-muted)] transition-colors hover:text-[var(--panel-ink)]" aria-label="上个月">‹</button>
         <div className="text-center">
           <p className="text-2xl tracking-[0.1em] text-[var(--panel-ink)]">
@@ -84,12 +84,12 @@ function CalendarPanel({ open, onClose, history, unread = [], mySealed = [], use
       </div>
 
       {/* 星期表头 */}
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] tracking-widest text-[var(--panel-faint)]">
+      <div className="calendar-week grid grid-cols-7 gap-1 text-center text-[10px] tracking-widest text-[var(--panel-faint)]">
         {WEEK.map((w) => <span key={w} className="py-1">{w}</span>)}
       </div>
 
       {/* 日子 */}
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      <div className="calendar-days mt-1 grid grid-cols-7 gap-1">
         {cells.map((d, i) => {
           if (d === null) return <span key={`p${i}`} />
           const key = `${monthKey}-${String(d).padStart(2, '0')}`

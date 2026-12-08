@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import CabinExperience from '../components/cabin/CabinExperience'
+import CabinExperience from '../components/StorybookHome'
 import WriteLetter from '../components/WriteLetter'
 import ReadLetter from '../components/ReadLetter'
 import CalendarPanel from '../components/CalendarPanel'
@@ -40,13 +40,14 @@ export default function HomePage({ userId, profile, pair, partnerNickname, onCha
   }
 
   return (
-    <CabinExperience onOpen={setPanel} unreadCount={unread.length}>
+    <CabinExperience onOpen={setPanel} unreadCount={unread.length}
+      onTakeLetter={() => openLetter(unread.at(-1))}>
       {(error || loading) && <div role="status" className="panel-toast absolute left-4 right-4 top-20 z-30 w-fit max-w-[calc(100%_-_2rem)] px-3 py-2">{error || '正在读取内容…'}{error && <button onClick={reload} className="ml-3 underline">重试</button>}</div>}
-      <WriteLetter open={panel === 'write'} onClose={() => setPanel(null)} pair={pair} userId={userId} onSend={sendLetter} onDone={reload} />
+      <WriteLetter onBrowse={() => setPanel('mailbox')} open={panel === 'write'} onClose={() => setPanel(null)} pair={pair} userId={userId} onSend={sendLetter} onDone={reload} />
       <CalendarPanel open={panel === 'calendar'} onClose={() => setPanel(null)} history={history} unread={unread} mySealed={mySealed} userId={userId} onRead={openLetter} />
       <MailboxPanel open={panel === 'mailbox'} onClose={() => setPanel(null)} history={history}
         unread={unread} userId={userId} onRead={openLetter} loading={loading} error={error} retry={reload} />
-      <SettingsPanel open={panel === 'settings'} onClose={() => setPanel(null)} profile={profile} pair={pair} partnerNickname={partnerNickname} onSave={saveNickname} onLogout={logout}
+      <SettingsPanel open={panel === 'settings' || panel === 'music'} songsOnly={panel === 'music'} onClose={() => setPanel(null)} profile={profile} pair={pair} partnerNickname={partnerNickname} onSave={saveNickname} onLogout={logout}
         songGiftActions={partnerId ? songGiftActions : undefined} />
       {reading && <ReadLetter key={reading.id} letter={reading} userId={userId} replies={annotationReplies[reading.id]} repliesLoading={repliesLoading} repliesError={repliesError} onRetryReplies={reloadReplies} onReply={(reply) => submitAnnotationReply({ ...reply, letter: reading, userId })} reaction={reactions[reading.id]} reactionLoading={reactionLoading} reactionError={reactionError} onRetryReactions={reloadReactions} onClose={() => setReadingId(null)} onChanged={reload} onMarkRead={markRead} onDeliver={deliverLetter} onReact={submitReaction} resolveImages={resolveLetterImages} />}
       <EntryMusic key={`${pair.id}:${userId}`} pairId={pair.id} partnerId={partnerId} partnerNickname={partnerNickname} />

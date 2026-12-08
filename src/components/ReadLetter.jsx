@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getStationery } from '../lib/stationery'
 import { REACTIONS, reactionOf } from '../lib/letterFormat'
-import PaperSheet, { PaperWorkspace, usePaperViewport } from './PaperSheet'
+import PaperSheet, { PaperWorkspace } from './PaperSheet'
 import Modal from './Modal'
 import Panel, { PrimaryButton } from './Panel'
 import { sfxReact } from '../lib/sfx'
@@ -12,14 +12,12 @@ export default function ReadLetter({ letter, userId, replies = NO_REPLIES, repli
   const style = getStationery(letter.stationery)
   const mine = letter.sender_id === userId
   const sealed = mine && ['sealed', 'delivering'].includes(letter.status)
-  const fitsViewport = usePaperViewport()
   const [message, setMessage] = useState('')
   const [readFailed, setReadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   // 同一条内容的附件不可修改，状态刷新不应使已打开的照片失效。
   const [imageSources] = useState(() => letter.images || [])
   const [images, setImages] = useState([])
-  const canLoadImages = fitsViewport || images.length > 0
   const [imageError, setImageError] = useState('')
   const [imageRetry, setImageRetry] = useState(0)
   const [zoom, setZoom] = useState(null)
@@ -40,7 +38,7 @@ export default function ReadLetter({ letter, userId, replies = NO_REPLIES, repli
   }, [])
 
   useEffect(() => {
-    if (!canLoadImages || !imageSources.length) return
+    if (!imageSources.length) return
     let active = true
     let urls = []
     setImageError('')
@@ -50,7 +48,7 @@ export default function ReadLetter({ letter, userId, replies = NO_REPLIES, repli
       else result.forEach(URL.revokeObjectURL)
     }).catch((error) => { if (active) setImageError('照片读取失败：' + error.message) })
     return () => { active = false; urls.forEach(URL.revokeObjectURL) }
-  }, [canLoadImages, imageSources, resolveImages, imageRetry])
+  }, [imageSources, resolveImages, imageRetry])
 
   const markRead = useCallback(async () => {
     try {
@@ -62,10 +60,10 @@ export default function ReadLetter({ letter, userId, replies = NO_REPLIES, repli
   }, [letter, onMarkRead, onChanged])
 
   useEffect(() => {
-    if (!fitsViewport || mine || letter.status !== 'delivered' || readRequested.current === letter.id) return
+    if (mine || letter.status !== 'delivered' || readRequested.current === letter.id) return
     readRequested.current = letter.id
     markRead()
-  }, [fitsViewport, mine, letter.id, letter.status, markRead])
+  }, [mine, letter.id, letter.status, markRead])
 
   async function deliver() {
     if (lock.current) return
@@ -89,7 +87,7 @@ export default function ReadLetter({ letter, userId, replies = NO_REPLIES, repli
   const header = `${mine ? sealed && !delivered ? '还未分享的内容' : '你分享的内容' : '对方分享的内容'} · ${date}`
   return (
     <Modal onClose={close} label="查看内容" closeOnBackdrop={false}>
-      <PaperWorkspace fitsViewport={fitsViewport} onClose={close} disabled={busy}>
+      <PaperWorkspace onClose={close} disabled={busy}>
         <PaperSheet style={style} content={letter.content} annotations={letter.annotations} replies={allReplies} onReply={canReply ? replyToText : undefined} header={header} onClose={close} disabled={busy} />
         <div className="letter-tools">
           <div className="attachment-tray">

@@ -148,7 +148,15 @@ async function addCatalogSong(pair, track) {
   })).song
 }
 
+async function resolveSongAudio(song) {
+  if (song.audio_url) return song.audio_url
+  const { data, error } = await bucket.createSignedUrl(song.storage_path, 3600)
+  if (error) throw error
+  return data.signedUrl
+}
+
 export const songGiftActions = {
+  resolveAudio: resolveSongAudio,
   list: listOwnSongGifts, send: sendSongGift, remove: removeSongGift,
   search: searchCatalog, addFromCatalog: addCatalogSong,
 }

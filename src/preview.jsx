@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { MotionConfig } from 'framer-motion'
 import './index.css'
 import Scene from './components/Scene'
-import CabinExperience from './components/cabin/CabinExperience'
+import CabinExperience from './components/StorybookHome'
 import MailboxPanel from './components/MailboxPanel'
 import WriteLetter from './components/WriteLetter'
 import ReadLetter from './components/ReadLetter'
@@ -35,7 +35,7 @@ function loadReplies() {
 const resolveImages = async (images) => images.map((file) => URL.createObjectURL(file))
 const noop = () => {}
 const cabinPreview = new URLSearchParams(location.search).get('cabin') === '1'
-const PreviewScene = cabinPreview ? CabinExperience : Scene
+const PreviewScene = CabinExperience
 
 function Preview() {
   const [panel, setPanel] = useState(null)
@@ -54,6 +54,19 @@ function Preview() {
   const [profile, setProfile] = useState({ id: ME, nickname: '小羽' })
   const [reactions, setReactions] = useState({ l2: { emoji: 'heart', note: '这句读起来很安静' } })
   const sent = useRef(new Map())
+  const previewSongs = useRef([])
+  const previewSongActions = {
+    list: async () => previewSongs.current,
+    send: async ({ file, link }) => {
+      const song = { id: crypto.randomUUID(), title: file?.name || '音频链接', audio_url: file ? URL.createObjectURL(file) : link }
+      previewSongs.current = [...previewSongs.current, song]
+      return song
+    },
+    remove: async (_pair, _user, song) => {
+      previewSongs.current = previewSongs.current.filter((item) => item.id !== song.id)
+      if (song.audio_url?.startsWith('blob:')) URL.revokeObjectURL(song.audio_url)
+    },
+  }
   const reading = letters.find((letter) => letter.id === readingId)
   const unread = letters.filter((letter) => letter.sender_id !== viewerId && letter.status === 'delivered')
   const mySealed = letters.filter((letter) => letter.sender_id === viewerId && letter.status === 'sealed')
@@ -97,12 +110,13 @@ function Preview() {
 
   return (
     <>
-      <PreviewScene onOpen={setPanel} debugHotspots={boxes} unreadCount={unread.length}>
-        <WriteLetter environment="preview" open={panel === 'write'} onClose={() => setPanel(null)} pair={pair} userId={viewerId} onSend={send} onDone={noop} />
+      <PreviewScene onOpen={setPanel} debugHotspots={boxes} unreadCount={unread.length}
+        onTakeLetter={() => setReadingId(unread.at(-1).id)}>
+        <WriteLetter onBrowse={() => setPanel('mailbox')} environment="preview" open={panel === 'write'} onClose={() => setPanel(null)} pair={pair} userId={viewerId} onSend={send} onDone={noop} />
         <MailboxPanel open={panel === 'mailbox'} onClose={() => setPanel(null)} history={letters.filter((letter) => ['delivered', 'read'].includes(letter.status))}
           unread={unread} userId={viewerId} onRead={(letter) => { setPanel(null); setReadingId(letter.id) }} />
         <CalendarPanel open={panel === 'calendar'} onClose={() => setPanel(null)} history={letters.filter((letter) => ['delivered', 'read'].includes(letter.status))} unread={unread} mySealed={mySealed} userId={viewerId} onRead={(letter) => { setPanel(null); setReadingId(letter.id) }} />
-        <SettingsPanel open={panel === 'settings'} onClose={() => setPanel(null)} profile={profile} pair={pair} partnerNickname="阿灰" onSave={async (nickname) => setProfile({ id: ME, nickname })} onLogout={async () => setPanel(null)} />
+        <SettingsPanel open={panel === 'settings' || panel === 'music'} songsOnly={panel === 'music'} songGiftActions={previewSongActions} onClose={() => setPanel(null)} profile={profile} pair={pair} partnerNickname="阿灰" onSave={async (nickname) => setProfile({ id: ME, nickname })} onLogout={async () => setPanel(null)} />
         {reading && <ReadLetter key={`${reading.id}:${viewerId}`} letter={reading} userId={viewerId} replies={replies.filter((reply) => reply.letter_id === reading.id)} onReply={replyToText} reaction={reactions[reading.id]} onClose={() => setReadingId(null)} onChanged={noop} onMarkRead={markRead} onDeliver={deliver} onReact={react} resolveImages={resolveImages} />}
       </PreviewScene>
         {!cabinPreview && <nav aria-label="预览工具" className="fixed bottom-2 left-1/2 z-30 flex -translate-x-1/2 gap-2 rounded-xl bg-[var(--panel-header)] px-4 py-2 text-xs text-[var(--panel-accent-ink)]">

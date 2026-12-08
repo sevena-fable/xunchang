@@ -3,7 +3,7 @@ import { getStationery } from '../lib/stationery'
 import { acquireDraft, clearDraft, draftKey, emptyDraft, loadDraft, saveDraft } from '../lib/drafts'
 import Modal from './Modal'
 import Panel, { PrimaryButton } from './Panel'
-import PaperSheet, { PaperWorkspace, usePaperViewport } from './PaperSheet'
+import PaperSheet, { PaperWorkspace } from './PaperSheet'
 import { selectPaperText } from '../lib/paper'
 import { characterCount, moveAnnotations } from '../lib/annotations'
 import { sfxPaper, sfxSeal } from '../lib/sfx'
@@ -11,9 +11,8 @@ import { sfxPaper, sfxSeal } from '../lib/sfx'
 const STYLE = getStationery('cream')
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
-export default function WriteLetter({ open, onClose, pair, userId, onDone, onSend, environment = 'live' }) {
+export default function WriteLetter({ open, onClose, pair, userId, onDone, onSend, environment = 'live', onBrowse }) {
   const key = draftKey(environment, userId, pair.id)
-  const fitsViewport = usePaperViewport()
   const [draft, setDraft] = useState(emptyDraft)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -196,12 +195,16 @@ export default function WriteLetter({ open, onClose, pair, userId, onDone, onSen
     setClosingPaper(false)
   }
   return (
-    <Modal open={open} onClose={close} label="给你看看" closeOnBackdrop={false}>
-      <PaperWorkspace fitsViewport={fitsViewport} onClose={close} disabled={busy || closingPaper}>
-        <PaperSheet key={draft.id} inputRef={inputRef} style={STYLE} content={draft.content} annotations={draft.annotations} onChange={(content, annotations) => edit({ ...draft, content, annotations })} onAnnotationsChange={(annotations) => edit({ ...draft, annotations })} header="给你看看" onClose={close} disabled={busy || closingPaper} readOnly={!ready || access !== 'editing' || draft.attempted} />
+    <Modal open={open} onClose={close} label="给你看看" className="letter-compose-modal" closeOnBackdrop={false}>
+      <PaperWorkspace onClose={close} disabled={busy || closingPaper}>
+        <nav className="letter-tabs" aria-label="书信">
+          <button type="button" aria-current="page">写信</button>
+          {onBrowse && <button type="button" disabled={busy || closingPaper} onClick={async () => { await close(); onBrowse() }}>看信</button>}
+        </nav>
+        <PaperSheet key={draft.id} inputRef={inputRef} style={STYLE} content={draft.content} annotations={draft.annotations} onChange={(content, annotations) => edit({ ...draft, content, annotations })} onAnnotationsChange={(annotations) => edit({ ...draft, annotations })} header="写一封信" onClose={close} disabled={busy || closingPaper} readOnly={!ready || access !== 'editing' || draft.attempted} />
         <div className="letter-tools">
           <div className="attachment-tray">
-            <button type="button" onClick={() => fileRef.current?.click()} disabled={locked || draft.attachments.length >= 3}>加照片</button>
+            <button type="button" onClick={() => fileRef.current?.click()} disabled={locked || draft.attachments.length >= 3} aria-label="加照片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="16" cy="8" r="2"/><path d="m4 18 6-7 5 6 3-3 3 4"/></svg></button>
             <input ref={fileRef} type="file" aria-label="选择照片" accept={IMAGE_TYPES.join(',')} multiple hidden onChange={pickImages} />
             {thumbnails.map((item, index) => (
               <div key={item.id} className="attachment-item">
@@ -209,9 +212,12 @@ export default function WriteLetter({ open, onClose, pair, userId, onDone, onSen
                 <button type="button" className="remove-photo" aria-label={`移除附件 ${index + 1}`} disabled={locked} onClick={() => edit({ ...draft, attachments: draft.attachments.filter((photo) => photo.id !== item.id) })}>×</button>
               </div>
             ))}
-            <button type="button" onClick={() => setShowSource(true)} disabled={locked}>加出处</button>
+            <button type="button" onClick={() => setShowSource(true)} disabled={locked} aria-label="加出处"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m10 14 4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m-4-10 3-3a4 4 0 0 1 6 6l-3 3"/></svg></button>
           </div>
-          <button type="button" className="send-button" onClick={send} disabled={busy || closingPaper || !ready || access !== 'editing' || empty}>{busy ? '正在分享…' : draft.attempted ? '确认上次分享' : '分享给对方'}</button>
+          <div className="letter-submit-actions">
+            <button type="button" disabled={busy || closingPaper || !ready} onClick={async () => { await editor.current?.flush(); if (alive.current) setMessage(dirty.current ? '草稿尚未保存，请重试' : '草稿已保存') }}>保存草稿</button>
+            <button type="button" className="send-button" data-send-in-progress={busy || draft.attempted || undefined} onClick={send} disabled={busy || closingPaper || !ready || access !== 'editing' || empty}>{busy ? '正在分享…' : draft.attempted ? '确认上次分享' : '寄出'}</button>
+          </div>
         </div>
         <div className="letter-status">
           {draftError && <p role="alert">{draftError}</p>}

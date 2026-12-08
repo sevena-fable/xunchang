@@ -125,8 +125,7 @@ export default function SongGiftForm({ busy, pair, userId, actions, runAction })
   }
 
   return (
-    <div className="panel-box my-5 space-y-3 px-4 py-3 text-sm">
-      <h4 className="font-semibold">给对方留一首歌</h4>
+    <div className="song-gift-editor my-3 space-y-3 text-sm">
       <SongCatalogSearch pair={pair} search={actions.search} add={addFromCatalog} upload={uploadCatalogFile} disabled={disabled}
         pending={catalogPending} savedSongs={songs} />
       {catalogError && <p role="alert" className="text-xs">{catalogError}</p>}
@@ -154,11 +153,11 @@ export default function SongGiftForm({ busy, pair, userId, actions, runAction })
       </form>
       {loading && <p role="status">正在读取留歌列表…</p>}
       {loadError && <p role="status">留歌列表读取失败。 <button type="button" className="panel-link" disabled={busy} onClick={() => setAttempt((value) => value + 1)}>重试</button></p>}
-      {songs.length > 0 && <ul aria-label="已留的歌" className="divide-y divide-[var(--panel-soft)]">
+      {songs.length > 0 && <ul aria-label="已留的歌" className="gift-song-list">
         {songs.map((song, index) => {
           const name = songName(song, index)
-          return <li key={song.id} className="flex items-center gap-2 py-1">
-            <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
+          return <li key={song.id} className="gift-song-row">
+            <SongAudio song={song} name={name} resolve={actions.resolveAudio} />
             <button type="button" aria-label={`移除 ${name}`} title="移除" disabled={disabled}
               className="size-8 shrink-0 rounded-lg text-[var(--panel-muted)] hover:bg-[var(--panel-soft)]" onClick={() => remove(song)}>×</button>
           </li>
@@ -167,4 +166,38 @@ export default function SongGiftForm({ busy, pair, userId, actions, runAction })
       {pending && <p role="status" className="break-all">正在保存 {pending}…</p>}
     </div>
   )
+}
+
+
+function SongAudio({ song, name, resolve }) {
+  const audio = useRef(null)
+  const [source, setSource] = useState(song.audio_url || '')
+  const [playing, setPlaying] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [position, setPosition] = useState(0)
+  const [duration, setDuration] = useState(0)
+  async function toggle() {
+    if (busy) return
+    if (playing) { audio.current.pause(); return }
+    setBusy(true)
+    setError('')
+    try {
+      const url = source || await resolve?.(song)
+      if (!url) throw new Error('音频暂时无法播放')
+      if (!source) { setSource(url); audio.current.src = url }
+      document.querySelectorAll('.gift-song-row audio').forEach((item) => { if (item !== audio.current) item.pause() })
+      await audio.current.play()
+    } catch (cause) { setError(cause.message) }
+    finally { setBusy(false) }
+  }
+  const clock = (seconds) => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
+  return <>
+    <button type="button" className="gift-play" aria-label={playing ? '暂停 ' + name : '播放 ' + name} disabled={busy} onClick={toggle}>{playing ? 'Ⅱ' : '▶'}</button>
+    <span className="gift-song-title" title={name}>{name}{error && <small role="alert">{error}</small>}</span>
+    <input type="range" aria-label={name + '播放进度'} min="0" max={duration || 1} step=".1" value={position} disabled={!duration} onChange={(event) => { audio.current.currentTime = Number(event.target.value); setPosition(Number(event.target.value)) }} />
+    <time>{clock(position)} / {clock(duration)}</time>
+    <audio ref={audio} src={source || undefined} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
+      onTimeUpdate={() => setPosition(audio.current.currentTime)} onLoadedMetadata={() => setDuration(Number.isFinite(audio.current.duration) ? audio.current.duration : 0)} />
+  </>
 }
